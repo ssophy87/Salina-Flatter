@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Firebase Auth & RTDB</title>
+  <style>
+    body { font-family: sans-serif; margin: 20px; }
+    button { margin: 5px; padding: 10px; cursor: pointer; }
+    input { padding: 8px; width: 200px; }
+  </style>
+</head>
+<body>
+  <h2>Авторизация и База Данных Firebase</h2>
+  
+  <div id="auth-section">
+    <button id="btn-google">Войти через Google</button>
+    <button id="btn-github">Войти через GitHub</button>
+    <button id="btn-logout" style="display:none;">Выйти</button>
+    <p id="user-info">Загрузка состояния...</p>
+  </div>
+
+  <hr>
+
+  <div id="db-section" style="display:none;">
+    <h3>Ваша Realtime Database</h3>
+    <input type="text" id="db-input" placeholder="Введите сообщение">
+    <button id="btn-write">Записать в БД</button>
+    <p>Данные из БД: <strong id="db-output">Нет данных</strong></p>
+  </div>
+
+  <script type="module">
+    // Импорт необходимых модулей из CDN
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-app.js";
+    import { getAuth, signInWithPopup, GoogleAuthProvider, GithubAuthProvider, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-auth.js";
+    import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-database.js";
+
+    // Конфигурация вашего проекта
+    const firebaseConfig = {
+      apiKey: "AIzaSyAw36252f-J4Ki4i2vaeZ85PX6Ml15wiKs",
+      authDomain: "sophia-caf3d.firebaseapp.com",
+      databaseURL: "https://sophia-caf3d-default-rtdb.firebaseio.com",
+      projectId: "sophia-caf3d",
+      storageBucket: "sophia-caf3d.firebasestorage.app",
+      messagingSenderId: "176117242619",
+      appId: "1:176117242619:web:e325ae2be2af33d3a52e5e"
+    };
+
+    // Инициализация
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getDatabase(app);
+
+    const googleProvider = new GoogleAuthProvider();
+    const githubProvider = new GithubAuthProvider();
+
+    // Элементы интерфейса
+    const btnGoogle = document.getElementById('btn-google');
+    const btnGithub = document.getElementById('btn-github');
+    const btnLogout = document.getElementById('btn-logout');
+    const userInfo = document.getElementById('user-info');
+    const dbSection = document.getElementById('db-section');
+    const dbInput = document.getElementById('db-input');
+    const btnWrite = document.getElementById('btn-write');
+    const dbOutput = document.getElementById('db-output');
+
+    // Авторизация
+    btnGoogle.onclick = () => signInWithPopup(auth, googleProvider).catch(console.error);
+    btnGithub.onclick = () => signInWithPopup(auth, githubProvider).catch(console.error);
+    btnLogout.onclick = () => signOut(auth).catch(console.error);
+
+    // Слушатель состояния пользователя
+    onAuthStateChanged(auth, (user) => {
+      if (user) {
+        userInfo.textContent = `Вы вошли как: ${user.displayName || user.email}`;
+        btnGoogle.style.display = 'none';
+        btnGithub.style.display = 'none';
+        btnLogout.style.display = 'inline-block';
+        dbSection.style.display = 'block';
+
+        // Ссылка на узел пользователя в БД
+        const userRef = ref(db, 'users/' + user.uid);
+
+        // Чтение данных в реальном времени
+        onValue(userRef, (snapshot) => {
+          const data = snapshot.val();
+          dbOutput.textContent = data ? data.message : 'Нет данных в БД';
+        });
+
+        // Запись данных по нажатию кнопки
+        btnWrite.onclick = () => {
+          if (dbInput.value.trim() !== '') {
+            set(userRef, { message: dbInput.value })
+              .then(() => dbInput.value = '')
+              .catch(console.error);
+          }
+        };
+      } else {
+        userInfo.textContent = 'Вы не авторизованы. Пожалуйста, войдите.';
+        btnGoogle.style.display = 'inline-block';
+        btnGithub.style.display = 'inline-block';
+        btnLogout.style.display = 'none';
+        dbSection.style.display = 'none';
+      }
+    });
+  </script>
+</body>
+</html>
